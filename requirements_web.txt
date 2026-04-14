@@ -1,0 +1,11 @@
+flask
+flask-cors
+numpy
+scipy
+matplotlib
+torch
+torchaudio
+transformers
+librosa
+soundfile
+scikit-learn

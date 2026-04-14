@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EmoWave — Speech Emotion Recognition</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #12121a;
+    --border:    #1e1e2e;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --accent:    #7c3aed;
+    --accent2:   #06b6d4;
+    --neutral:   #94a3b8;
+    --happy:     #fbbf24;
+    --sad:       #60a5fa;
+    --angry:     #f87171;
+    --fearful:   #c084fc;
+    --glow:      rgba(124,58,237,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 2rem 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.03em;
+  }
+
+  .logo span {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .badge {
+    font-size: 0.65rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 5rem 2rem 3rem;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 1.5rem;
+    border: 1px solid rgba(6,182,212,0.3);
+    padding: 0.3rem 0.8rem;
+    border-radius: 100px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.5rem;
+  }
+
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero p {
+    font-size: 1rem;
+    color: var(--muted);
+    max-width: 480px;
+    margin: 0 auto 3rem;
+    line-height: 1.7;
+  }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-section {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0 2rem 5rem;
+  }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 3rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dropzone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, var(--glow), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .dropzone:hover::before,
+  .dropzone.drag-over::before { opacity: 1; }
+
+  .dropzone:hover,
+  .dropzone.drag-over {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .dropzone-icon {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 1.2rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+  }
+
+  .dropzone h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .dropzone p {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .dropzone p span {
+    color: var(--accent2);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  #file-input { display: none; }
+
+  .file-selected {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: rgba(124,58,237,0.1);
+    border: 1px solid rgba(124,58,237,0.3);
+    border-radius: 10px;
+    font-size: 0.8rem;
+    color: var(--accent2);
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .analyze-btn {
+    width: 100%;
+    margin-top: 1.2rem;
+    padding: 1rem;
+    background: linear-gradient(135deg, var(--accent), #5b21b6);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    display: none;
+  }
+
+  .analyze-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .analyze-btn:hover::after { opacity: 1; }
+  .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(124,58,237,0.4); }
+  .analyze-btn:active { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ── LOADING ── */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 3rem 0;
+  }
+
+  .wave-bars {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 1rem;
+  }
+
+  .wave-bar {
+    width: 4px;
+    background: linear-gradient(to top, var(--accent), var(--accent2));
+    border-radius: 2px;
+    animation: wave 1s ease-in-out infinite;
+  }
+
+  .wave-bar:nth-child(1) { height: 20px; animation-delay: 0s; }
+  .wave-bar:nth-child(2) { height: 35px; animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { height: 50px; animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { height: 35px; animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { height: 20px; animation-delay: 0.4s; }
+  .wave-bar:nth-child(6) { height: 35px; animation-delay: 0.5s; }
+  .wave-bar:nth-child(7) { height: 50px; animation-delay: 0.6s; }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.4); opacity: 0.5; }
+    50%       { transform: scaleY(1);   opacity: 1; }
+  }
+
+  .loading p {
+    color: var(--muted);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── RESULTS ── */
+  .results {
+    display: none;
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 2rem 5rem;
+    animation: fadeUp 0.5s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .results-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  .reset-btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .reset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* ── OVERALL EMOTION CARD ── */
+  .overall-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .emotion-big {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .emotion-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .emotion-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 800;
+    text-transform: capitalize;
+  }
+
+  .emotion-score-display {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+
+  .emotion-bars {
+    flex: 2;
+    min-width: 280px;
+  }
+
+  .emo-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .emo-bar-label {
+    width: 60px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: right;
+    text-transform: capitalize;
+  }
+
+  .emo-bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .emo-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .emo-bar-pct {
+    width: 36px;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* ── CHARTS ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+  }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+  }
+
+  .chart-subtitle {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 1.2rem;
+  }
+
+  canvas { width: 100% !important; }
+
+  /* ── TIMELINE ── */
+  .timeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1rem;
+  }
+
+  .timeline-chip {
+    padding: 0.3rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.65rem;
+    text-transform: capitalize;
+    opacity: 0.85;
+    border: 1px solid transparent;
+  }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  /* ── ERROR ── */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    color: #f87171;
+    font-size: 0.85rem;
+    margin-top: 1rem;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 2rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  /* ── GLOW ORBS ── */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .orb-1 {
+    width: 400px; height: 400px;
+    background: rgba(124,58,237,0.08);
+    top: -100px; right: -100px;
+  }
+
+  .orb-2 {
+    width: 300px; height: 300px;
+    background: rgba(6,182,212,0.06);
+    bottom: 200px; left: -80px;
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 1.2rem 1.5rem; }
+    .hero  { padding: 3rem 1.5rem 2rem; }
+    .upload-section, .results { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .overall-card { flex-direction: column; gap: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo"><span>Emo</span>Wave</div>
+  <div class="badge">Wav2Vec 2.0 · BiLSTM</div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-tag">Speech Emotion Recognition</div>
+  <h1>Hear what words<br><em>don't say</em></h1>
+  <p>Upload any audio file and watch the emotional arc of speech unfold across time — powered by fine-tuned Wav2Vec 2.0.</p>
+</div>
+
+<!-- UPLOAD -->
+<div class="upload-section">
+  <div class="dropzone" id="dropzone">
+    <div class="dropzone-icon">🎙</div>
+    <h3>Drop your audio here</h3>
+    <p>Supports .wav, .mp3, .ogg, .flac — or <span onclick="document.getElementById('file-input').click()">browse files</span></p>
+    <input type="file" id="file-input" accept=".wav,.mp3,.ogg,.flac,.m4a">
+  </div>
+
+  <div class="file-selected" id="file-selected">
+    <span>📎</span>
+    <span id="file-name"></span>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <button class="analyze-btn" id="analyze-btn" onclick="analyzeAudio()">
+    Analyze Emotion
+  </button>
+</div>
+
+<!-- LOADING -->
+<div class="loading" id="loading">
+  <div class="wave-bars">
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+    <div class="wave-bar"></div>
+  </div>
+  <p>Analysing emotional patterns...</p>
+</div>
+
+<!-- RESULTS -->
+<div class="results" id="results">
+  <div class="results-header">
+    <div class="results-title">Analysis Complete</div>
+    <button class="reset-btn" onclick="resetUI()">← Analyse another</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="stats-row"></div>
+
+  <!-- Overall emotion -->
+  <div class="overall-card" id="overall-card"></div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Emotional Valence Over Time</div>
+      <div class="chart-subtitle">Probability-weighted sentiment score — positive = happy/calm, negative = sad/fearful/angry</div>
+      <canvas id="valence-chart" height="120"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Per-Emotion Probability Curves</div>
+      <div class="chart-subtitle">Smoothed probability of each emotion across the audio timeline</div>
+      <canvas id="prob-chart" height="160"></canvas>
+    </div>
+  </div>
+
+  <!-- Timeline chips -->
+  <div class="chart-card" style="margin-top:1.5rem">
+    <div class="chart-title">Emotion Timeline</div>
+    <div class="chart-subtitle">Dominant emotion per chunk (left → right = start → end)</div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  EmoWave · Wav2Vec 2.0 + BiLSTM + Attention · Trained on RAVDESS &amp; EMODB · Speaker-independent evaluation
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+const API_URL    = "";
+const EMO_COLORS = {
+  neutral: "#94a3b8",
+  happy:   "#fbbf24",
+  sad:     "#60a5fa",
+  angry:   "#f87171",
+  fearful: "#c084fc",
+};
+
+let selectedFile = null;
+let valenceChart = null;
+let probChart    = null;
+
+
+document.getElementById("file-input").addEventListener("change", e => {
+  handleFile(e.target.files[0]);
+});
+
+const dropzone = document.getElementById("dropzone");
+dropzone.addEventListener("dragover",  e => { e.preventDefault(); dropzone.classList.add("drag-over"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("drag-over");
+  handleFile(e.dataTransfer.files[0]);
+});
+dropzone.addEventListener("click", () => document.getElementById("file-input").click());
+
+function handleFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  document.getElementById("file-name").textContent = file.name;
+  document.getElementById("file-selected").style.display = "flex";
+  document.getElementById("analyze-btn").style.display = "block";
+  document.getElementById("error-box").style.display = "none";
+}
+
+// ── Analyse ─────────────────────────────────────────────────────────────────
+
+async function analyzeAudio() {
+  if (!selectedFile) return;
+
+  // Show loading
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("results").style.display = "none";
+  document.getElementById("analyze-btn").disabled  = true;
+  document.getElementById("error-box").style.display = "none";
+
+  const formData = new FormData();
+  formData.append("audio", selectedFile);
+
+  try {
+    const res  = await fetch(`${API_URL}/predict`, { method: "POST", body: formData });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || "Server error");
+
+    renderResults(data);
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("analyze-btn").disabled  = false;
+  }
+}
+
+
+function renderResults(data) {
+  const duration  = data.duration.toFixed(1);
+  const scoreSign = data.overall_score >= 0 ? "+" : "";
+  document.getElementById("stats-row").innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Duration</div>
+      <div class="stat-value">${duration}s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Chunks</div>
+      <div class="stat-value">${data.num_chunks}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Valence</div>
+      <div class="stat-value" style="color:${data.overall_score>=0?'#4ade80':'#f87171'}">${scoreSign}${data.overall_score.toFixed(2)}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Dominant</div>
+      <div class="stat-value" style="color:${EMO_COLORS[data.overall_emotion]};text-transform:capitalize">${data.overall_emotion}</div>
+    </div>
+  `;
+
+  // Overall card
+  const avgProbs = data.avg_probs;
+  const emotions = data.emotion_classes;
+  let barsHTML = emotions.map((e, i) => `
+    <div class="emo-bar-row">
+      <div class="emo-bar-label">${e}</div>
+      <div class="emo-bar-track">
+        <div class="emo-bar-fill" style="width:${(avgProbs[i]*100).toFixed(1)}%;background:${EMO_COLORS[e]}"></div>
+      </div>
+      <div class="emo-bar-pct">${(avgProbs[i]*100).toFixed(0)}%</div>
+    </div>
+  `).join("");
+
+  document.getElementById("overall-card").innerHTML = `
+    <div class="emotion-big">
+      <div class="emotion-label">Overall Emotion</div>
+      <div class="emotion-name" style="color:${EMO_COLORS[data.overall_emotion]}">${data.overall_emotion}</div>
+      <div class="emotion-score-display">valence score ${data.overall_score>=0?'+':''}${data.overall_score.toFixed(3)}</div>
+    </div>
+    <div class="emotion-bars">${barsHTML}</div>
+  `;
+
+  // Valence chart
+  renderValenceChart(data);
+
+  // Probability chart
+  renderProbChart(data);
+
+  // Timeline chips
+  const timeline = document.getElementById("timeline");
+  timeline.innerHTML = data.dominant_emotions.map((e, i) => `
+    <div class="timeline-chip" style="background:${EMO_COLORS[e]}22;color:${EMO_COLORS[e]};border-color:${EMO_COLORS[e]}44" title="${data.timestamps[i].toFixed(1)}s">
+      ${e}
+    </div>
+  `).join("");
+
+  // Show results
+  document.getElementById("results").style.display = "block";
+  document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+}
+
+function renderValenceChart(data) {
+  if (valenceChart) valenceChart.destroy();
+
+  const ctx = document.getElementById("valence-chart").getContext("2d");
+  const labels = data.timestamps.map(t => t.toFixed(1) + "s");
+
+  valenceChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Raw",
+          data: data.raw_score,
+          borderColor: "rgba(148,163,184,0.3)",
+          borderWidth: 1,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          tension: 0.4,
+        },
+        {
+          label: "Smoothed",
+          data: data.smooth_score,
+          borderColor: "#7c3aed",
+          borderWidth: 2.5,
+          backgroundColor: ctx => {
+            const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 200);
+            g.addColorStop(0,   "rgba(124,58,237,0.25)");
+            g.addColorStop(0.5, "rgba(124,58,237,0.05)");
+            g.addColorStop(1,   "transparent");
+            return g;
+          },
+          fill: true,
+          pointRadius: 0,
+          tension: 0.4,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      animation: { duration: 800 },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: "#64748b", font: { family: "DM Mono", size: 11 } }
+        },
+        tooltip: {
+          backgroundColor: "#12121a",
+          borderColor: "#1e1e2e",
+          borderWidth: 1,
+          titleColor: "#e2e8f0",
+          bodyColor: "#94a3b8",
+          titleFont: { family: "Syne", size: 12 },
+          bodyFont: { family: "DM Mono", size: 11 },
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#334155", font: { family: "DM Mono", size: 10 }, maxTicksLimit: 10 },
+          grid:  { color: "#1e1e2e" },
+        },
+        y: {
+          min: -1.3, max: 1.3,
+          ticks: { color: "#334155", font: { family: "DM Mono", size: 10 } },
+          grid:  { color: "#1e1e2e" },
+        }
+      }
+    }
+  });
+}
+
+function renderProbChart(data) {
+  if (probChart) probChart.destroy();
+
+  const ctx    = document.getElementById("prob-chart").getContext("2d");
+  const labels = data.timestamps.map(t => t.toFixed(1) + "s");
+
+  const datasets = data.emotion_classes.map(emotion => ({
+    label:           emotion,
+    data:            data.emotion_curves[emotion],
+    borderColor:     EMO_COLORS[emotion],
+    backgroundColor: EMO_COLORS[emotion] + "15",
+    borderWidth:     2,
+    fill:            true,
+    pointRadius:     0,
+    tension:         0.4,
+  }));
+
+  probChart = new Chart(ctx, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      animation: { duration: 1000 },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          labels: {
+            color: "#64748b",
+            font: { family: "DM Mono", size: 11 },
+            usePointStyle: true,
+            pointStyleWidth: 8,
+          }
+        },
+        tooltip: {
+          backgroundColor: "#12121a",
+          borderColor: "#1e1e2e",
+          borderWidth: 1,
+          titleColor: "#e2e8f0",
+          bodyColor: "#94a3b8",
+          titleFont: { family: "Syne", size: 12 },
+          bodyFont: { family: "DM Mono", size: 11 },
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${(ctx.raw * 100).toFixed(1)}%`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: "#334155", font: { family: "DM Mono", size: 10 }, maxTicksLimit: 10 },
+          grid:  { color: "#1e1e2e" },
+        },
+        y: {
+          min: 0, max: 1,
+          ticks: {
+            color: "#334155",
+            font: { family: "DM Mono", size: 10 },
+            callback: v => (v * 100).toFixed(0) + "%"
+          },
+          grid: { color: "#1e1e2e" },
+        }
+      }
+    }
+  });
+}
+
+function showError(msg) {
+  const box = document.getElementById("error-box");
+  box.textContent = "Error: " + msg;
+  box.style.display = "block";
+}
+
+function resetUI() {
+  selectedFile = null;
+  document.getElementById("file-input").value        = "";
+  document.getElementById("file-selected").style.display = "none";
+  document.getElementById("analyze-btn").style.display   = "none";
+  document.getElementById("results").style.display       = "none";
+  document.getElementById("error-box").style.display     = "none";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+</script>
+</body>
+</html>
